@@ -1,0 +1,122 @@
+﻿@using BlazorServer.Chat.NotificationEvents
+
+@inject ChatHub ChatHub
+@inject IJSRuntime JSRuntime
+
+@implements IAsyncDisposable
+
+@if (!IsLoggedId)
+{
+    <h3>Enter your name to join the chat</h3>
+    <div class="input-group">
+        <input class="form-control"
+               @bind="UserName"
+               placeholder="Your name" />
+        <div class="input-group-append">
+            <button class="btn btn-primary"
+                    @onclick="JoinChatOnClick">
+                Join Chat
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <p>You are logged as <strong>@UserName</strong></p>
+    <ChatMessages UserName="@UserName"
+                  Messages="Messages" />
+    <div class="form-group">
+        <textarea class="form-control"
+                  rows="5"
+                  @bind="MessageContent"
+                  placeholder="Enter message here..."></textarea>
+    </div>
+    <button class="btn btn-primary"
+            @onclick="SendMessageOnClick">
+        Send
+    </button>
+}
+
+@code {
+    private bool IsLoggedId { get; set; }
+    private string? UserName { get; set; }
+    private List<ChatMessage> Messages { get; set; } = [];
+    private string? MessageContent { get; set; }
+    private NotificationEventHandler? NotificationEventHandler { get; set; }
+
+    private async Task JoinChatOnClick()
+    {
+        if (string.IsNullOrWhiteSpace(UserName))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Please enter a valid name.");
+            return;
+        }
+
+        Messages = [];
+        IsLoggedId = true;
+
+        await Subscribe(UserName);
+    }
+
+    private async Task SendMessageOnClick()
+    {
+        if (string.IsNullOrWhiteSpace(UserName))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Please enter your name.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(MessageContent))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Please enter a message.");
+            return;
+        }
+
+        var message = new UserMessage(UserName, MessageContent, DateTime.Now);
+        var chatMessageReceivedEvent = new ChatMessageReceivedEvent(message);
+
+        Messages.Add(message);
+
+        await ChatHub.NotifyAll(UserName, chatMessageReceivedEvent);
+
+        MessageContent = null;
+    }
+
+    private async Task Subscribe(string userName)
+    {
+        NotificationEventHandler
+           = new NotificationEventHandler(async (e, notificationEvent) => OnNotification(notificationEvent));
+
+        await ChatHub.Subscribe(userName, NotificationEventHandler);
+    }
+
+    private void OnNotification(INotificationEvent notificationEvent)
+    {
+        if (notificationEvent is ChatMessageReceivedEvent chatMessageReceivedEvent)
+        {
+            Messages.Add(chatMessageReceivedEvent.Message);
+        }
+
+        if (notificationEvent is UserOnlineNotificationEvent userOnlineNotificationEvent)
+        {
+            Messages.Add(new SystemMessage($"{userOnlineNotificationEvent.Username} has joined the chat.", DateTime.Now));
+        }
+
+        if (notificationEvent is UserOfflineNotificationEvent userOfflineNotificationEvent)
+        {
+            Messages.Add(new SystemMessage($"{userOfflineNotificationEvent.Username} has left the chat.", DateTime.Now));
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        if (UserName == null || NotificationEventHandler == null)
+        {
+            return;
+        }
+
+        await ChatHub.Unsubscribe(UserName, NotificationEventHandler);
+    }
+}

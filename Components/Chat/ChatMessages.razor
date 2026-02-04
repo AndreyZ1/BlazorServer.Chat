@@ -1,0 +1,29 @@
+﻿<div>
+    @foreach (var message in Messages)
+    {
+        var isAuthor = message is UserMessage um && um.Sender == UserName;
+        var isSystem = message is SystemMessage;
+        var userMessage = message as UserMessage;
+
+        <div @key="message" class="chat-message @(isAuthor ? "author" : string.Empty) @(isSystem ? "system" : string.Empty)">
+            <div class="message">
+                @if (userMessage is not null)
+                {
+                    <span class="sender">From @userMessage.Sender: </span>
+                }
+                @message.Content
+            </div>
+            <div class="timestamp">
+                @message.Timestamp.ToString("g")
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string UserName { get; set; }
+
+    [Parameter, EditorRequired]
+    public List<ChatMessage> Messages { get; set; } = [];
+}

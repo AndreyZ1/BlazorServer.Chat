@@ -1,0 +1,31 @@
+﻿.chat-message {
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+}
+
+    .chat-message.author {
+        background: #f7fbfe;
+        border: 1px solid #e0e0e0;
+    }
+
+    .chat-message.system:not(.author) {
+        background: #e4e4e4;
+        border: 1px solid #e0e0e0;
+    }
+
+    .chat-message:not(.author) {
+        background: #bbe2ff;
+        border: 1px solid #75a3ff;
+    }
+
+.sender {
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.timestamp {
+    font-size: 12px;
+}
